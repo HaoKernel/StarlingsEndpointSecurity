@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>群星终端安全软件 StarlingsEndpointSecurity</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script>
+    // 首屏渲染前解析主题，避免浅色/深色切换闪烁；完整逻辑见 app.js
+    (function () {
+      try {
+        var pref = localStorage.getItem("ses.ui.theme") || "system";
+        var dark = pref === "dark" || (pref === "system" && window.matchMedia &&
+          window.matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 自绘标题栏（WinUI 3 风格） -->
+    <header class="titlebar">
+      <div class="brand">
+        <img class="brand-icon" src="assets/app_icon.png" alt="" />
+        <span class="brand-name">群星终端安全软件</span>
+        <span class="brand-tag">build <span id="buildLabel">1000</span></span>
+      </div>
+      <div class="window-controls">
+        <button class="wc-btn" id="winMin" title="最小化" aria-label="最小化">
+          <svg viewBox="0 0 10 10"><path d="M0 5h10" /></svg>
+        </button>
+        <button class="wc-btn" id="winMax" title="最大化" aria-label="最大化">
+          <svg viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9" /></svg>
+        </button>
+        <button class="wc-btn wc-close" id="winClose" title="关闭" aria-label="关闭">
+          <svg viewBox="0 0 10 10"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9" /></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="body">
+      <!-- WinUI 3 NavigationView 左侧导航 -->
+      <aside class="rail">
+        <nav class="nav" id="nav" aria-label="主导航">
+          <button class="nav-item active" data-page="threats" aria-current="page">
+            <img class="nav-icon" src="assets/cat_threats.png" alt="" />
+            <span class="nav-label">威胁与情报</span>
+          </button>
+          <button class="nav-item" data-page="scan">
+            <img class="nav-icon" src="assets/cat_scan.png" alt="" />
+            <span class="nav-label">扫描与沙箱</span>
+          </button>
+          <button class="nav-item" data-page="settings">
+            <img class="nav-icon" src="assets/cat_settings.png" alt="" />
+            <span class="nav-label">设置与更新</span>
+          </button>
+          <button class="nav-item" data-page="about">
+            <img class="nav-icon" src="assets/cat_about.png" alt="" />
+            <span class="nav-label">关于与交流</span>
+          </button>
+        </nav>
+        <div class="rail-footer">
+          <span class="dot" id="engineDot" title="引擎状态"></span>
+          <span class="rail-footer-text" id="railStatusText">连接中</span>
+        </div>
+      </aside>
+
+      <main class="content" id="content">
+        <!-- 威胁与情报（主页） -->
+        <section class="page active" id="page-threats">
+          <div class="hero-card" id="heroCard">
+            <div class="hero-emblem">
+              <!-- 软件内群星/星光徽标：四芒星光 -->
+              <svg class="starlight-svg" viewBox="0 0 200 200" aria-label="群星星徽">
+                <defs>
+                  <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stop-color="#7cf08e" stop-opacity="0.40" />
+                    <stop offset="50%" stop-color="#2bb673" stop-opacity="0.14" />
+                    <stop offset="100%" stop-color="#2bb673" stop-opacity="0" />
+                  </radialGradient>
+                  <linearGradient id="starFill" x1="20%" y1="6%" x2="80%" y2="96%">
+                    <stop offset="0%" stop-color="#f4fff2" />
+                    <stop offset="36%" stop-color="#9df7a6" />
+                    <stop offset="72%" stop-color="#3fd77c" />
+                    <stop offset="100%" stop-color="#0f9a52" />
+                  </linearGradient>
+                  <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#9df7a6" stop-opacity="0.70" />
+                    <stop offset="100%" stop-color="#1d9e5b" stop-opacity="0.08" />
+                  </linearGradient>
+                  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+                    <feGaussianBlur stdDeviation="6" result="blur" />
+                    <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+                  </filter>
+                  <filter id="softGlow" x="-120%" y="-120%" width="340%" height="340%">
+                    <feGaussianBlur stdDeviation="2.2" result="blur" />
+                    <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+                  </filter>
+                </defs>
+                <circle cx="100" cy="100" r="98" fill="url(#halo)" />
+                <circle cx="100" cy="100" r="84" fill="none" stroke="url(#ringGrad)" stroke-width="1.4" />
+                <circle cx="100" cy="100" r="72" class="emblem-disc" />
+                <path filter="url(#glow)" fill="url(#starFill)"
+                  d="M100 24 C106.84 68.08 131.92 93.16 176 100 C131.92 106.84 106.84 131.92 100 176 C93.16 131.92 68.08 106.84 24 100 C68.08 93.16 93.16 68.08 100 24 Z" />
+                <circle cx="100" cy="100" r="5.5" fill="#ffffff" fill-opacity="0.82" filter="url(#softGlow)" />
+                <g fill="#d6ffdc" filter="url(#softGlow)">
+                  <path d="M152 47 C153.17 54.54 157.46 58.83 165 60 C157.46 61.17 153.17 65.46 152 73 C150.83 65.46 146.54 61.17 139 60 C146.54 58.83 150.83 54.54 152 47 Z" />
+                  <path d="M52 137 C52.81 142.22 55.78 145.19 61 146 C55.78 146.81 52.81 149.78 52 155 C51.19 149.78 48.22 146.81 43 146 C48.22 145.19 51.19 142.22 52 137 Z" />
+                </g>
+              </svg>
+            </div>
+            <div class="hero-copy">
+              <div class="hero-kicker" id="serviceStatusText">正在连接安全服务…</div>
+              <div class="hero-status" id="heroStatusText">检测中</div>
+              <div class="hero-sub" id="buildStatusText">build 1000</div>
+              <div class="hero-badges">
+                <span class="badge">YARA <b id="badgeRules">--</b> 条规则</span>
+                <span class="badge" id="engineText">引擎待命</span>
+                <span class="badge badge-accent" id="heroSpBadge">自保护待命</span>
+              </div>
+            </div>
+            <div class="hero-actions">
+              <button class="action-card" id="btnQuickScan" aria-label="立即扫描">
+                <img src="assets/scan_radar.png" alt="" />
+                <span>立即扫描</span>
+              </button>
+              <button class="action-card" id="btnTopUpdate" title="检查更新" aria-label="检查更新">
+                <img src="assets/btn_update.png" alt="" />
+                <span>检查更新</span>
+              </button>
+              <button class="action-card" id="btnTopChat" title="交流社区" aria-label="交流">
+                <img src="assets/btn_chat.png" alt="" />
+                <span>交流</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat-card">
+              <span class="stat-label">已扫描进程</span>
+              <b class="stat-value" id="metricScanned">0</b>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">隔离对象</span>
+              <b class="stat-value" id="metricQuarantine">0</b>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">实时进程防护</span>
+              <b class="stat-value" id="tileProtection">--</b>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">网页过滤</span>
+              <b class="stat-value" id="tileWebfilter">--</b>
+            </div>
+            <div class="stat-card">
+              <span class="stat-label">行为启发命中</span>
+              <b class="stat-value" id="metricBehavior">0</b>
+            </div>
+          </div>
+
+          <div class="hidden-meta">
+            <span id="metricRules">0</span><span id="tileMl">--</span><span id="tileMlDetail"></span>
+          </div>
+
+          <!-- 严格模式自保护 -->
+          <div class="card sp-card">
+            <div class="card-head">
+              <div class="card-title">
+                <h2>严格模式自保护</h2>
+                <span class="card-sub">进程 DACL · 文件 ACL · 服务互保 · 注册表/启动项/调试器监控（纯用户态）</span>
+              </div>
+              <span class="status-pill" id="spBadge">--</span>
+            </div>
+            <div class="sp-grid">
+              <div class="sp-item">
+                <span class="sp-key">进程保护</span>
+                <span class="sp-val" id="spProcess">--</span>
+              </div>
+              <div class="sp-item">
+                <span class="sp-key">文件保护</span>
+                <span class="sp-val" id="spFile">--</span>
+              </div>
+              <div class="sp-item">
+                <span class="sp-key">守护进程</span>
+                <span class="sp-val" id="spGuard">--</span>
+              </div>
+              <div class="sp-item">
+                <span class="sp-key">注册表监控</span>
+                <span class="sp-val" id="spRegistry">--</span>
+              </div>
+              <div class="sp-item">
+                <span class="sp-key">调试器/模块监控</span>
+                <span class="sp-val" id="spDebugger">--</span>
+              </div>
+              <div class="sp-item">
+                <span class="sp-key">运行模式</span>
+                <span class="sp-val" id="spMode">--</span>
+              </div>
+              <div class="sp-item">
+                <span class="sp-key">守护心跳</span>
+                <span class="sp-val" id="spHeartbeat">--</span>
+              </div>
+              <div class="sp-item">
+                <span class="sp-key">篡改事件</span>
+                <span class="sp-val" id="spTamper">0</span>
+              </div>
+              <div class="sp-item">
+                <span class="sp-key">注册表事件</span>
+                <span class="sp-val" id="spRegEvents">0</span>
+              </div>
+            </div>
+            <div class="sp-last" id="spLastEvent">暂无自保护处置事件</div>
+            <div class="timeline-wrap">
+              <div class="timeline-title">自保护事件时间线</div>
+              <div class="timeline" id="spTimeline"><div class="empty">暂无自保护事件</div></div>
+            </div>
+          </div>
+
+          <div class="grid-2col">
+            <div class="card">
+              <div class="card-head">
+                <h2>实时事件</h2>
+                <div class="head-right">
+                  <span class="chip" id="eventCountChip">0 条</span>
+                  <button class="btn btn-standard btn-sm" id="btnRefreshThreats">刷新</button>
+                </div>
+              </div>
+              <div class="filter-row" id="eventFilters" role="tablist" aria-label="事件筛选">
+                <button class="filter-chip active" data-filter="all">全部</button>
+                <button class="filter-chip" data-filter="threat">威胁</button>
+                <button class="filter-chip" data-filter="selfprotect">自保护</button>
+                <button class="filter-chip" data-filter="scan">扫描 / 进程</button>
+              </div>
+              <div class="event-list" id="eventList"><div class="empty">暂无事件记录</div></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <h2>隔离区</h2>
+                <span class="chip" id="quarantineCountChip">0 项</span>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr><th>威胁</th><th>原始路径</th><th>操作</th></tr>
+                  </thead>
+                  <tbody id="quarantineBody">
+                    <tr><td colspan="3" class="empty">隔离区为空</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="q-detail hidden" id="qDetail">
+                <div class="q-detail-head">
+                  <b>隔离对象详情</b>
+                  <button class="btn btn-standard btn-sm" id="qDetailClose">关闭</button>
+                </div>
+                <div class="q-detail-grid" id="qDetailBody"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 扫描与沙箱 -->
+        <section class="page" id="page-scan">
+          <div class="page-head">
+            <h1>扫描与沙箱</h1>
+            <p>YARA 规则 + 银狐全链路启发引擎按需扫描，可疑样本可提交 Job Object 沙箱观察</p>
+          </div>
+
+          <div class="card scan-card">
+            <div class="scan-left">
+              <img class="radar-img" id="radarImg" src="assets/scan_radar.png" alt="扫描" />
+            </div>
+            <div class="scan-right">
+              <h2>快速扫描 / 自定义扫描</h2>
+              <p class="muted">输入文件或文件夹完整路径。只读扫描并报告结果，不自动隔离、不修改源文件。</p>
+              <div class="input-row">
+                <input class="textbox" type="text" id="scanPath" placeholder="例如 C:\Tools\sample.exe 或 C:\Tools\dir" spellcheck="false" />
+                <button class="btn btn-accent" id="btnStartScan">扫描</button>
+              </div>
+              <div class="hint" id="scanHint">提示：可先用 EICAR 测试文件验证检出链路；银狐启发信号会随结果一并展示。</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>扫描结果</h2>
+              <span class="chip" id="scanVerdictChip">等待扫描</span>
+            </div>
+            <div class="scan-summary hidden" id="scanSummary">
+              <div class="summary-row"><span class="sp-key">结论</span><span class="sp-val" id="sumVerdict">--</span></div>
+              <div class="summary-row"><span class="sp-key">威胁名称</span><span class="sp-val" id="sumThreat">--</span></div>
+              <div class="summary-row"><span class="sp-key">检测引擎</span><span class="sp-val" id="sumEngine">--</span></div>
+              <div class="summary-row"><span class="sp-key">启发评分</span><span class="sp-val" id="sumScore">--</span></div>
+              <div class="summary-row"><span class="sp-key">命中信号</span><span class="sp-val" id="sumSignals">--</span></div>
+            </div>
+            <div class="signal-bars hidden" id="signalBars" aria-label="启发信号权重"></div>
+            <pre class="result-box" id="scanResult">等待执行扫描…</pre>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">
+                <h2>扫描历史</h2>
+                <span class="card-sub">最近 200 条扫描记录；相同文件 5 分钟内未变化时命中缓存</span>
+              </div>
+              <div class="head-right">
+                <span class="chip" id="historyCountChip">0 条</span>
+                <button class="btn btn-standard btn-sm" id="btnClearHistory">清空记录</button>
+              </div>
+            </div>
+            <div class="history-list" id="historyList"><div class="empty">暂无扫描记录</div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>用户态沙箱</h2>
+              <span class="chip">Job Object + 受限令牌</span>
+            </div>
+            <div class="input-row">
+              <input class="textbox" type="text" id="sandboxPath" placeholder="输入待观察的可执行文件完整路径" spellcheck="false" />
+              <button class="btn btn-standard" id="btnSandboxSubmit">提交沙箱</button>
+            </div>
+            <pre class="result-box" id="sandboxReport">尚未提交样本。</pre>
+          </div>
+        </section>
+
+        <!-- 设置与更新 -->
+        <section class="page" id="page-settings">
+          <div class="page-head">
+            <h1>设置与更新</h1>
+            <p>外观主题、防护开关、网页过滤规则与 build 在线更新</p>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>外观</h2><span class="chip" id="themeChip">跟随系统</span></div>
+            <div class="radio-group" role="radiogroup" aria-label="界面主题">
+              <label class="radio-row">
+                <input type="radio" name="theme" id="themeSystem" value="system" />
+                <span class="radio-mark"></span>
+                <span class="radio-copy"><b>跟随系统</b><small>随 Windows 浅色/深色模式自动切换</small></span>
+              </label>
+              <label class="radio-row">
+                <input type="radio" name="theme" id="themeLight" value="light" />
+                <span class="radio-mark"></span>
+                <span class="radio-copy"><b>浅色</b><small>WinUI 3 Fluent 浅色云母主题</small></span>
+              </label>
+              <label class="radio-row">
+                <input type="radio" name="theme" id="themeDark" value="dark" />
+                <span class="radio-mark"></span>
+                <span class="radio-copy"><b>深色</b><small>WinUI 3 Fluent 深色云母主题</small></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>防护设置</h2></div>
+            <div class="switch-grid">
+              <label class="switch-row">
+                <div class="switch-copy"><b>实时进程防护</b><small>新进程启动时只读扫描上报（不挂起、不注入）</small></div>
+                <span class="switch-wrap">
+                  <input type="checkbox" id="swProtection" />
+                  <span class="switch"></span>
+                </span>
+              </label>
+              <label class="switch-row">
+                <div class="switch-copy"><b>可疑样本沙箱</b><small>Job Object 限时行为观察</small></div>
+                <span class="switch-wrap">
+                  <input type="checkbox" id="swSandbox" />
+                  <span class="switch"></span>
+                </span>
+              </label>
+              <label class="switch-row">
+                <div class="switch-copy"><b>自动隔离</b><small>检出威胁后加密移入隔离区</small></div>
+                <span class="switch-wrap">
+                  <input type="checkbox" id="swAutoQuarantine" />
+                  <span class="switch"></span>
+                </span>
+              </label>
+              <label class="switch-row">
+                <div class="switch-copy"><b>网页过滤</b><small>已停用：为避免第三方软件崩溃风险，不再注入 DLL / Hook</small></div>
+                <span class="switch-wrap">
+                  <input type="checkbox" id="swWebfilter" disabled />
+                  <span class="switch"></span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>网页过滤规则</h2><span class="chip" id="ruleCountChip">0 条</span></div>
+            <div class="input-row">
+              <select class="combobox" id="ruleKind">
+                <option value="domain">domain（域名）</option>
+                <option value="keyword">keyword（关键字）</option>
+              </select>
+              <input class="textbox" type="text" id="ruleValue" placeholder="例如 malware.test" spellcheck="false" />
+              <button class="btn btn-accent" id="btnAddRule">添加规则</button>
+            </div>
+            <div class="rule-list" id="ruleList"><div class="empty">暂无自定义规则</div></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>数据库与程序更新</h2><span class="chip" id="updateBuildChip">当前 build 1000</span></div>
+            <div class="update-body">
+              <img src="assets/btn_update.png" alt="更新" class="update-logo" />
+              <div class="update-info">
+                <div class="update-line">远端版本：<b id="remoteBuild">未检查</b></div>
+                <div class="update-line">下载链接：<b id="remoteUrl">未检查</b></div>
+                <div class="hint" id="updateHint">来源：github.com/HaoKernel/StarlingsEndpointSecurity 的 version.json</div>
+              </div>
+              <div class="update-actions">
+                <button class="btn btn-accent" id="btnCheckUpdate">检查更新</button>
+                <button class="btn btn-standard hidden" id="btnDownloadUpdate">下载安装包</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div class="card-title">
+                <h2>银狐启发引擎</h2>
+                <span class="card-sub">恶意 / 可疑两档阈值，按类型独立配置；可疑阈值必须低于恶意阈值</span>
+              </div>
+              <span class="chip" id="heuristicChip">默认阈值</span>
+            </div>
+            <div class="hc-grid" id="hcGrid">
+              <div class="hc-row">
+                <div class="hc-label"><b>PE 可执行文件</b><small>节区熵 / RWX / 加壳节名 / 版本信息伪装 / 双扩展名</small></div>
+                <div class="hc-control">
+                  <span class="hc-tag">恶意</span>
+                  <input type="range" class="hc-range" id="hcPeMal" min="30" max="100" step="1" value="70" aria-label="PE 恶意阈值" />
+                  <span class="hc-val" id="hcPeMalVal">70</span>
+                </div>
+                <div class="hc-control">
+                  <span class="hc-tag">可疑</span>
+                  <input type="range" class="hc-range" id="hcPeSus" min="10" max="99" step="1" value="40" aria-label="PE 可疑阈值" />
+                  <span class="hc-val" id="hcPeSusVal">40</span>
+                </div>
+              </div>
+              <div class="hc-row">
+                <div class="hc-label"><b>脚本文件</b><small>PowerShell / VBS / JS / HTA / BAT 的编码、下载、反射加载特征</small></div>
+                <div class="hc-control">
+                  <span class="hc-tag">恶意</span>
+                  <input type="range" class="hc-range" id="hcScriptMal" min="30" max="100" step="1" value="70" aria-label="脚本恶意阈值" />
+                  <span class="hc-val" id="hcScriptMalVal">70</span>
+                </div>
+                <div class="hc-control">
+                  <span class="hc-tag">可疑</span>
+                  <input type="range" class="hc-range" id="hcScriptSus" min="10" max="99" step="1" value="40" aria-label="脚本可疑阈值" />
+                  <span class="hc-val" id="hcScriptSusVal">40</span>
+                </div>
+              </div>
+              <div class="hc-row">
+                <div class="hc-label"><b>LNK 快捷方式</b><small>隐藏窗口、命令行参数、指向脚本宿主或用户可写目录</small></div>
+                <div class="hc-control">
+                  <span class="hc-tag">恶意</span>
+                  <input type="range" class="hc-range" id="hcLnkMal" min="30" max="100" step="1" value="65" aria-label="LNK 恶意阈值" />
+                  <span class="hc-val" id="hcLnkMalVal">65</span>
+                </div>
+                <div class="hc-control">
+                  <span class="hc-tag">可疑</span>
+                  <input type="range" class="hc-range" id="hcLnkSus" min="10" max="99" step="1" value="38" aria-label="LNK 可疑阈值" />
+                  <span class="hc-val" id="hcLnkSusVal">38</span>
+                </div>
+              </div>
+              <div class="hc-row">
+                <div class="hc-label"><b>Office 宏文档</b><small>VBA 自动执行、Shell/WScript、远程模板与可执行下载</small></div>
+                <div class="hc-control">
+                  <span class="hc-tag">恶意</span>
+                  <input type="range" class="hc-range" id="hcOfficeMal" min="30" max="100" step="1" value="65" aria-label="Office 恶意阈值" />
+                  <span class="hc-val" id="hcOfficeMalVal">65</span>
+                </div>
+                <div class="hc-control">
+                  <span class="hc-tag">可疑</span>
+                  <input type="range" class="hc-range" id="hcOfficeSus" min="10" max="99" step="1" value="38" aria-label="Office 可疑阈值" />
+                  <span class="hc-val" id="hcOfficeSusVal">38</span>
+                </div>
+              </div>
+              <div class="hc-row">
+                <div class="hc-label"><b>压缩包</b><small>ZIP / ISO 内嵌 LNK、脚本、可执行文件与诱饵文件名</small></div>
+                <div class="hc-control">
+                  <span class="hc-tag">恶意</span>
+                  <input type="range" class="hc-range" id="hcArchiveMal" min="30" max="100" step="1" value="60" aria-label="压缩包恶意阈值" />
+                  <span class="hc-val" id="hcArchiveMalVal">60</span>
+                </div>
+                <div class="hc-control">
+                  <span class="hc-tag">可疑</span>
+                  <input type="range" class="hc-range" id="hcArchiveSus" min="10" max="99" step="1" value="38" aria-label="压缩包可疑阈值" />
+                  <span class="hc-val" id="hcArchiveSusVal">38</span>
+                </div>
+              </div>
+              <div class="hc-row">
+                <div class="hc-label"><b>进程命令行行为</b><small>Office/WPS 派生脚本宿主、编码 PowerShell、LOLBin 组合、篡改本产品</small></div>
+                <div class="hc-control">
+                  <span class="hc-tag">恶意</span>
+                  <input type="range" class="hc-range" id="hcBehaviorMal" min="30" max="100" step="1" value="60" aria-label="行为恶意阈值" />
+                  <span class="hc-val" id="hcBehaviorMalVal">60</span>
+                </div>
+                <div class="hc-control">
+                  <span class="hc-tag">可疑</span>
+                  <input type="range" class="hc-range" id="hcBehaviorSus" min="10" max="99" step="1" value="35" aria-label="行为可疑阈值" />
+                  <span class="hc-val" id="hcBehaviorSusVal">35</span>
+                </div>
+              </div>
+            </div>
+            <div class="hc-actions">
+              <button class="btn btn-accent" id="btnSaveHeuristic">保存阈值</button>
+              <button class="btn btn-standard" id="btnResetHeuristic">恢复默认</button>
+              <span class="hint" id="hcHint">保存后立即清空扫描缓存并生效，写入 %ProgramData%\StarlingsEndpointSecurity\heuristic.json</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>日志与诊断</h2><span class="chip">Logs → Exports</span></div>
+            <div class="diag-row">
+              <div class="switch-copy">
+                <b>导出诊断日志</b>
+                <small>合并 %ProgramData%\StarlingsEndpointSecurity\Logs 下全部 .log 文件，导出到 Exports 目录，便于反馈问题或归档</small>
+              </div>
+              <button class="btn btn-standard" id="btnExportLogs">导出日志</button>
+            </div>
+            <div class="hint" id="exportLogsHint">尚未导出。</div>
+          </div>
+        </section>
+
+        <!-- 关于与交流 -->
+        <section class="page" id="page-about">
+          <div class="page-head">
+            <h1>关于与交流</h1>
+            <p>产品信息、参考项目与交流入口</p>
+          </div>
+
+          <div class="card about-card">
+            <div class="about-badge" aria-hidden="true">
+              <svg viewBox="0 0 64 64">
+                <defs>
+                  <linearGradient id="aboutStar" x1="20%" y1="6%" x2="80%" y2="96%">
+                    <stop offset="0%" stop-color="#f4fff2" />
+                    <stop offset="40%" stop-color="#9df7a6" />
+                    <stop offset="100%" stop-color="#0f9a52" />
+                  </linearGradient>
+                </defs>
+                <circle cx="32" cy="32" r="30" class="emblem-disc" />
+                <path fill="url(#aboutStar)"
+                  d="M32 8 C34.16 23.92 40.08 29.84 56 32 C40.08 34.16 34.16 40.08 32 56 C29.84 40.08 23.92 34.16 8 32 C23.92 29.84 29.84 23.92 32 8 Z" />
+                <g fill="#d6ffdc">
+                  <path d="M51 10 C51.45 12.9 53.1 14.55 56 15 C53.1 15.45 51.45 17.1 51 20 C50.55 17.1 48.9 15.45 46 15 C48.9 14.55 50.55 12.9 51 10 Z" />
+                  <path d="M14 45.4 C14.32 47.5 15.5 48.68 17.6 49 C15.5 49.32 14.32 50.5 14 52.6 C13.68 50.5 12.5 49.32 10.4 49 C12.5 48.68 13.68 47.5 14 45.4 Z" />
+                </g>
+              </svg>
+            </div>
+            <div class="about-copy">
+              <h2>群星终端安全软件</h2>
+              <div class="about-en">StarlingsEndpointSecurity</div>
+              <p>轻量级 Windows 终端安全原型：YARA 规则扫描、银狐木马全链路启发引擎（PE / 脚本 / LNK / Office 宏 / 压缩包 / 进程命令行）、ONNX Runtime 行为评分（可选）、新进程只读扫描监控（不挂起、不注入）、严格模式用户态自保护与守护进程互保、用户态沙箱与 AES-256-GCM 隔离区。主界面徽标为「群星星光」星徽。</p>
+              <div class="about-meta">
+                <span>Build <b id="aboutBuild">1000</b></span>
+                <span>架构 <b>C++17 服务 + Tauri UI</b></span>
+                <span>界面徽标 <b>群星星光</b></span>
+                <span>界面风格 <b>WinUI 3 Fluent</b></span>
+              </div>
+              <button class="btn btn-accent" id="btnAboutChat">
+                <img src="assets/btn_chat.png" alt="交流" class="btn-icon" /> 交流与合作
+              </button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h2>参考项目与说明</h2></div>
+            <ul class="about-list">
+              <li>PYAS — 进程轮询与过滤驱动思路</li>
+              <li>XIGUASecurity10x — WMI 进程启动事件与隔离区元数据设计</li>
+              <li>VirusTotal / libyara — YARA 4.x 官方 C API</li>
+              <li>银狐启发引擎 — 静态文件启发 + 脚本文本启发 + 进程命令行行为规则，阈值可调</li>
+              <li>安全整改：进程监控仅只读扫描上报，不挂起线程、不向第三方进程注入代码；注入式网页过滤已停用。</li>
+            </ul>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Fluent ContentDialog 风格拦截/提示弹窗 -->
+  <div class="popup-overlay hidden" id="blockPopup">
+    <div class="popup-card" role="dialog" aria-modal="true">
+      <img src="assets/popup_block.png" alt="拦截" class="popup-logo" />
+      <div class="popup-content">
+        <div class="popup-title" id="popupTitle">已拦截可疑访问</div>
+        <div class="popup-message" id="popupMessage">检测到被策略禁止的访问行为</div>
+        <div class="popup-meta" id="popupMeta"></div>
+      </div>
+      <div class="popup-actions">
+        <button class="btn btn-accent" id="popupDismiss">我知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+build/
+tauri-app/target/
+tauri-app/gen/
+*.log
+*.user
+*.suo
+.vs/
+selftest_work*/
+st_run_*/
+scan_eval_work/
