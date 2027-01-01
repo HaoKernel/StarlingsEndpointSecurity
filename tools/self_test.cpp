@@ -17,6 +17,8 @@
 
 #include <filesystem>
 #include <fstream>
+#include <algorithm>
+#include <cstdlib>
 #include <iostream>
 #include <iterator>
 #include <string>
@@ -156,11 +158,15 @@ int wmain(int argc, wchar_t** argv) {
           wf.Status()["injected_count"].asNumber(1.0) == 0.0);
 
     // 7. 更新版本比较与 version.json 字段解析
-    Check("Update IsNewer", av::UpdateChecker::IsNewer("1001") &&
-                                !av::UpdateChecker::IsNewer("1000") &&
-                                !av::UpdateChecker::IsNewer("999"));
+    const int buildNum = std::atoi(av::kBuildVersion);
+    const std::string newerBuild = std::to_string(buildNum + 1);
+    const std::string sameBuild = av::kBuildVersion;
+    const std::string olderBuild = std::to_string(std::max(1, buildNum - 1));
+    Check("Update IsNewer", av::UpdateChecker::IsNewer(newerBuild) &&
+                                !av::UpdateChecker::IsNewer(sameBuild) &&
+                                !av::UpdateChecker::IsNewer(olderBuild));
     av::UpdateInfo ui;
-    ui.buildVersion = "1001";
+    ui.buildVersion = newerBuild;
     ui.setupDownloadUrl = "null";
     Check("UpdateInfo null download", !ui.HasDownload() &&
                                           ui.ToJson()["newer"].asBool() &&

@@ -231,6 +231,17 @@ int ServiceApp::Run(int argc, wchar_t** argv) {
             Log::Init();
             return UninstallService() ? 0 : 1;
         }
+        if (arg == L"--unprotect") {
+            Log::Init();
+            bool ok = UnprotectDirectoryTree(ExeDir());
+            ok &= UnprotectDirectoryTree(ProgramDataDir());
+            if (ok) {
+                LogI("Service", "Protected DACLs restored on install and data directories");
+            } else {
+                LogE("Service", "Unprotect failed on at least one directory");
+            }
+            return ok ? 0 : 1;
+        }
         if (arg == L"--console") {
             // WIN32 子系统无默认控制台，尝试附着父进程控制台；停止由 Ctrl+C 处理器驱动，
             // 不依赖 std::cin，避免从资源管理器或管道启动时立即退出。

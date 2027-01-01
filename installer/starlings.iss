@@ -1,13 +1,14 @@
-; 群星终端安全软件 StarlingsEndpointSecurity build 1000 — Inno Setup 安装脚本
+; 群星终端安全软件 StarlingsEndpointSecurity build 1001 — Inno Setup 安装脚本
 ; 编译命令：ISCC.exe installer\starlings.iss
 ; 输入：build\payload（由 CMake PrepareAssets 生成）、assets\shield.ico
 ; 输出：build\installer\Release\StarlingsEndpointSecuritySetup.exe
-; 说明：服务安装/卸载复用 StarlingsEndpointSecuritySvc.exe --install / --uninstall。
+; 说明：服务安装/卸载复用 StarlingsEndpointSecuritySvc.exe --install / --uninstall，
+;       卸载与升级前先调用 --unprotect 恢复严格模式目录 ACL。
 
 #define MyAppName "群星终端安全软件"
 #define MyAppNameEn "StarlingsEndpointSecurity"
 #define MyAppVersion "1.0.0"
-#define MyAppBuild "1000"
+#define MyAppBuild "1001"
 #define MyAppPublisher "Jianron Labs (HaoKernel)"
 #define MyAppURL "https://github.com/HaoKernel/StarlingsEndpointSecurity"
 #define MyAppExeName "StarlingsEndpointSecurity.exe"
@@ -63,10 +64,11 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilen
 Filename: "{app}\{#SvcExeName}"; Parameters: "--install"; Flags: runhidden waituntilterminated; StatusMsg: "正在注册主服务与守护服务..."
 
 [UninstallRun]
+Filename: "{app}\{#SvcExeName}"; Parameters: "--unprotect"; Flags: runhidden waituntilterminated; RunOnceId: "StarlingsUnprotectDirs"
 Filename: "{app}\{#SvcExeName}"; Parameters: "--uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "StarlingsUninstallServices"
 
 [Code]
-// 升级安装前先暂停并移除旧服务，避免文件复制阶段出现占用；
+// 升级安装前先恢复目录 ACL 并移除旧服务，避免严格模式 DACL 阻挡文件复制；
 // 服务卸载逻辑内部会写入维护标记，阻止守护进程在升级期间反复拉起服务。
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
@@ -77,6 +79,7 @@ begin
   OldSvc := ExpandConstant('{app}\{#SvcExeName}');
   if FileExists(OldSvc) then
   begin
+    Exec(OldSvc, '--unprotect', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
     if not Exec(OldSvc, '--uninstall', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
     begin
       Result := '无法暂停旧版服务，请以管理员身份重试安装。';

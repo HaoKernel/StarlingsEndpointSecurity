@@ -1,4 +1,26 @@
-# StarlingsEndpointSecurity（群星终端安全软件）build 1000 发布说明
+# StarlingsEndpointSecurity（群星终端安全软件）build 1001 发布说明
+
+## 版本信息
+
+- **Build**：`1001`
+- **目标平台**：Windows 10/11 x64
+- **发布时间**：2027-01-01
+- **升级清单**：`version.json`（`buildversion: "1001"`）
+
+## build 1001 变更（卸载体验修复）
+
+1. **新增 `--unprotect` 命令行参数**
+   - `StarlingsEndpointSecuritySvc.exe --unprotect`：对安装目录与 `%ProgramData%\StarlingsEndpointSecurity` 调用 `UnprotectDirectoryTree`，接管所有权并写入宽松 DACL（管理员/SYSTEM 完全控制、Everyone 只读），彻底移除严格模式自保护设置的 PROTECTED_DACL 标志。
+   - 修复问题：build 1000 在严格模式下卸载时，目录 ACL 会阻挡 Inno Setup 删除安装目录文件，导致卸载残留。
+2. **安装包卸载/升级流程接入 `--unprotect`**
+   - `[UninstallRun]` 在 `--uninstall` 前先执行 `--unprotect`。
+   - 升级安装（`PrepareToInstall`）先 `--unprotect` 再 `--uninstall`，避免旧版目录 ACL 阻挡文件复制阶段。
+3. **版本元数据同步**
+   - `version.json`、`version.rc`、`installer/starlings.iss` 版本号推进至 build 1001。
+
+---
+
+# StarlingsEndpointSecurity（群星终端安全软件）build 1000 历史发布说明
 
 ## 版本信息
 
