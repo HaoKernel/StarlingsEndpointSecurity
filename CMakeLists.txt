@@ -190,6 +190,27 @@ add_custom_command(TARGET StarlingsEndpointSecurityGuard POST_BUILD
 )
 
 # ---------------------------------------------------------------------------
-# Pure C++17 Kaspersky-style installer (embedded payload resources)
+# Inno Setup 安装包（installer\starlings.iss），替代原纯 C++17 向导安装包。
+# 原 C++ 向导源码保留在 installer/ 目录供参考，不再作为默认构建目标。
 # ---------------------------------------------------------------------------
-add_subdirectory(installer)
+# 优先选择带官方简体中文语言文件的 Inno Setup 7
+find_program(INNO_SETUP_COMPILER NAMES ISCC.exe
+  PATHS
+    "$ENV{ProgramFiles}/Inno Setup 7"
+    "$ENV{LOCALAPPDATA}/Programs/Inno Setup 7"
+    "C:/Program Files/Inno Setup 7"
+    "C:/Program Files (x86)/Inno Setup 6"
+    "$ENV{LOCALAPPDATA}/Programs/Inno Setup 6"
+  NO_DEFAULT_PATH)
+if(NOT INNO_SETUP_COMPILER)
+  find_program(INNO_SETUP_COMPILER NAMES ISCC.exe)
+endif()
+if(INNO_SETUP_COMPILER)
+  add_custom_target(BuildInnoSetupInstaller ALL
+    COMMAND "${INNO_SETUP_COMPILER}" "${AV_ROOT}/installer/starlings.iss"
+    DEPENDS PrepareAssets
+    COMMENT "Building Inno Setup installer via ISCC..."
+  )
+else()
+  message(WARNING "ISCC.exe not found; Inno Setup installer target is unavailable.")
+endif()

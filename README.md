@@ -1,6 +1,6 @@
 # 群星终端安全软件 StarlingsEndpointSecurity
 
-轻量级 Windows 终端安全原型，当前版本 **build 1000**。核心服务与安装包为纯 C++17 + CMake；桌面界面由 Tauri v2（Rust + 纯 HTML/CSS/JS，零 npm 依赖）实现，替换了早期的 Dear ImGui + DX11 界面。
+轻量级 Windows 终端安全原型，当前版本 **build 1000**。核心服务为纯 C++17 + CMake，安装包使用 Inno Setup 7（`.iss` 脚本，LZMA2 压缩）；桌面界面由 Tauri v2（Rust + 纯 HTML/CSS/JS，零 npm 依赖）实现，替换了早期的 Dear ImGui + DX11 界面。
 
 ## 安全设计原则（重要）
 
@@ -27,7 +27,7 @@
 | 在线更新 | WinHTTP 拉取 `version.json`，按 `buildversion` 比较并显示 `setupdownloadurl`，可下载安装包 |
 | Windows 服务 | `StarlingsEndpointSecuritySvc.exe`（`SERVICE_AUTO_START`，SYSTEM 权限），命名管道 `\\.\pipe\StarlingsEndpointSecurityControl` |
 | 界面 | Tauri v2（Rust + 纯 HTML/CSS/JS），WinUI 3 Fluent 云母风格，跟随系统可切换浅色/深色、「群星星光」四芒星徽、自绘标题栏与窗口按钮、4 大分类、扫描信号权重条形图、自保护事件时间线、扫描历史、启发阈值设置与日志导出 |
-| 安装包 | `StarlingsEndpointSecuritySetup.exe`，纯 C++17 向导，RCDATA 嵌入全部负载，支持 `/uninstall` |
+| 安装包 | `StarlingsEndpointSecuritySetup.exe`，Inno Setup 7 脚本 `installer/starlings.iss`（LZMA2 压缩、简体中文/英文向导），安装/卸载服务复用 `StarlingsEndpointSecuritySvc.exe --install / --uninstall` |
 
 ## 目录结构
 
@@ -38,7 +38,7 @@
 ├── version.json                   # 更新清单样例
 ├── include/ / src/                # 核心模块（YARA、ML、监控、沙箱、隔离区、更新、服务）
 ├── tauri-app/                     # Tauri v2 界面：Rust 管道客户端 + ui/ 纯前端 + icons/
-├── installer/                     # 纯 C++17 安装包
+├── installer/                     # Inno Setup 安装包脚本 starlings.iss（旧 C++ 向导源码保留供参考）
 ├── tools/                         # 资源生成、图标转换、核心自测与离线误报评估工具
 ├── assets/ rules/                 # 自绘 PNG/ICO 资源、EICAR 测试规则
 ├── third_party/                   # libyara v4.6.0、ONNX Runtime 头与 DLL
@@ -83,7 +83,7 @@ cmake --build build --config Release
 .\build\Release\StarlingsEndpointSecuritySvc.exe --install
 ```
 
-卸载：`StarlingsEndpointSecuritySetup.exe /uninstall` 或 `StarlingsEndpointSecuritySvc.exe --uninstall`。
+卸载：通过「设置 → 应用 → 已安装的应用」卸载，或运行安装目录中的 `unins000.exe`；也可直接执行 `StarlingsEndpointSecuritySvc.exe --uninstall` 仅移除服务。注意严格模式会收紧安装目录 ACL（管理员只读），按此前确认的实现，ISS 卸载仅调用 `--uninstall`，若文件删除被 ACL 拒绝需先恢复目录权限。
 控制台调试：`StarlingsEndpointSecuritySvc.exe --console`（Ctrl+C 退出）。
 
 服务与 UI 通过命名管道通信，仅接受已提权管理员或 SYSTEM 令牌的客户端（`IsCallerTrusted`）。Tauri 主程序启动时若未提权，会通过 `ShellExecuteW("runas")` 自行请求管理员权限。

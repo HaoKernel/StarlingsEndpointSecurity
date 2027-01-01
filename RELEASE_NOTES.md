@@ -51,7 +51,7 @@
 - WMI `Win32_ProcessStartTrace` + Toolhelp32 回退轮询，只读扫描上报
 - Job Object + 受限令牌 Low IL 用户态沙箱（手动提交样本）
 - AES-256-GCM + DPAPI 加密隔离区，JSON 元数据，手动恢复 / 删除 / 3 遍覆写彻底销毁
-- 纯 C++17 向导安装包，RCDATA 嵌入负载，支持 `/uninstall`
+- Inno Setup 7 安装包（`installer/starlings.iss`，LZMA2 压缩，简体中文/英文向导），体积约 6.2 MB；安装/卸载服务复用 `StarlingsEndpointSecuritySvc.exe --install / --uninstall`
 
 ## 银狐全链路启发引擎
 
