@@ -6,6 +6,7 @@
 #include "av_ml.h"
 #include "av_quarantine.h"
 #include "av_sandbox.h"
+#include "av_scheduler.h"
 #include "av_update.h"
 #include "av_webfilter.h"
 #include "av_yara.h"
@@ -174,6 +175,30 @@ int wmain(int argc, wchar_t** argv) {
     ui.setupDownloadUrl = "https://example.com/setup.exe";
     Check("UpdateInfo valid download", ui.HasDownload());
     Check("VersionUrl configured", av::UpdateChecker::VersionUrl() == av::kVersionUrl);
+
+    // 7.5 定时扫描配置：JSON 往返一致 + 非法值 Clamp 归一
+    {
+        av::SchedulerConfig def = av::SchedulerConfig::Default();
+        def.Clamp();
+        Check("Scheduler default targets non-empty", !def.targets.empty() &&
+                                                      def.timeOfDay == L"12:00" && def.days == L"daily");
+        av::Json j = def.ToJson();
+        auto parsed = av::Json::parse(j.dump());
+        av::SchedulerConfig round = parsed ? av::SchedulerConfig::FromJson(*parsed) : av::SchedulerConfig::Default();
+        Check("Scheduler config JSON round-trip", parsed && round == def);
+        av::SchedulerConfig bad;
+        bad.timeOfDay = L"99:99";
+        bad.days = L"never";
+        bad.targets = { L"C:\\", L"", L"no\\such\\dir\\" };
+        bad.Clamp();
+        Check("Scheduler clamp invalid values", bad.timeOfDay == L"12:00" && bad.days == L"daily" &&
+                                                bad.targets.size() == 2 && bad.targets[0] == L"C:");
+        av::SchedulerConfig weekly;
+        weekly.days = L"wed";
+        weekly.timeOfDay = L"9:5";
+        weekly.Clamp();
+        Check("Scheduler clamp normalizes time", weekly.timeOfDay == L"09:05" && weekly.days == L"wed");
+    }
 
     // 8. 更新模块端到端：本地回环 HTTP 服务返回与 GitHub version.json 相同格式的负载
     WSADATA wsa = {};

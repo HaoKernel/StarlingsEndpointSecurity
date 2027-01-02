@@ -450,6 +450,7 @@ async function refreshSettings() {
     webfilterRules = data.rules || [];
     renderRules();
     await loadHeuristicConfig();
+    await loadSchedule();
   } catch (e) { toast(e.message, true); }
 }
 
@@ -495,6 +496,43 @@ switches.forEach(([id, cmd]) => {
       toast(err.message, true);
     }
   });
+});
+
+/* ---------- 定时与自动扫描 ---------- */
+const SCHED_DAYS_ZH = { daily: "每天", weekdays: "工作日", sun: "每周日", mon: "每周一",
+  tue: "每周二", wed: "每周三", thu: "每周四", fri: "每周五", sat: "每周六" };
+
+async function loadSchedule() {
+  try {
+    const r = await call("schedule_get");
+    const cfg = r.config || {};
+    const st = r.status || {};
+    $("swSchedule").checked = !!cfg.enabled;
+    $("swRemovable").checked = cfg.auto_scan_removable !== false;
+    if (cfg.time_of_day) $("schedTime").value = cfg.time_of_day;
+    if (cfg.days && SCHED_DAYS_ZH[cfg.days]) $("schedDays").value = cfg.days;
+    $("schedChip").textContent = cfg.enabled
+      ? ((cfg.time_of_day || "12:00") + " · " + (SCHED_DAYS_ZH[cfg.days] || "每天"))
+      : "未启用";
+    const parts = [];
+    if (st.last_run_summary) parts.push("最近扫描：" + st.last_run_summary);
+    if (st.last_run_date) parts.push("计划执行日：" + st.last_run_date);
+    if (st.last_removable) parts.push("最近 U 盘：" + st.last_removable);
+    $("schedLastRun").textContent = parts.length ? parts.join("；") : "尚未执行定时扫描";
+  } catch (_) {}
+}
+
+$("btnSaveSchedule").addEventListener("click", async () => {
+  try {
+    await call("set_schedule", { config: {
+      enabled: $("swSchedule").checked,
+      auto_scan_removable: $("swRemovable").checked,
+      time_of_day: $("schedTime").value || "12:00",
+      days: $("schedDays").value,
+    }});
+    toast("扫描计划已保存");
+    loadSchedule();
+  } catch (e) { toast(e.message, true); }
 });
 
 /* ---------- 扫描结果渲染 ---------- */
@@ -874,7 +912,18 @@ async function init() {
     await refreshThreats();
     await loadHistory();
     await loadHeuristicConfig();
+    await loadSchedule();
   }
+
+  // 右键扫描：资源管理器以 --scan <path> 启动时自动切换到扫描页并执行。
+  try {
+    const initial = await invoke("get_initial_scan");
+    if (initial) {
+      document.querySelector('.nav-item[data-page="scan"]').click();
+      $("scanPath").value = initial;
+      $("btnStartScan").click();
+    }
+  } catch (_) {}
 
   await listen("av-event", (e) => pushEvent(e.payload));
   await listen("service-connected", (e) => {

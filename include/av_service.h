@@ -10,6 +10,7 @@
 #include "av_quarantine.h"
 #include "av_sandbox.h"
 #include "av_scan.h"
+#include "av_scheduler.h"
 #include "av_selfprotect.h"
 #include "av_update.h"
 #include "av_webfilter.h"
@@ -63,6 +64,7 @@ private:
     WebFilterManager webfilter_;
     UpdateChecker updater_;
     SelfProtection selfprotect_;
+    Scheduler scheduler_;
     bool consoleMode_ = false;
 };
 

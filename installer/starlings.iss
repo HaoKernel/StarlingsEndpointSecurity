@@ -1,14 +1,15 @@
-; 群星终端安全软件 StarlingsEndpointSecurity build 1001 — Inno Setup 安装脚本
+; 群星终端安全软件 StarlingsEndpointSecurity build 1002 — Inno Setup 安装脚本
 ; 编译命令：ISCC.exe installer\starlings.iss
 ; 输入：build\payload（由 CMake PrepareAssets 生成）、assets\shield.ico
 ; 输出：build\installer\Release\StarlingsEndpointSecuritySetup.exe
 ; 说明：服务安装/卸载复用 StarlingsEndpointSecuritySvc.exe --install / --uninstall，
-;       卸载与升级前先调用 --unprotect 恢复严格模式目录 ACL。
+;       卸载与升级前先调用 --unprotect 恢复严格模式目录 ACL；
+;       并注册资源管理器右键扫描（目录/驱动器 -> UI --scan 参数）。
 
 #define MyAppName "群星终端安全软件"
 #define MyAppNameEn "StarlingsEndpointSecurity"
 #define MyAppVersion "1.0.0"
-#define MyAppBuild "1001"
+#define MyAppBuild "1002"
 #define MyAppPublisher "Jianron Labs (HaoKernel)"
 #define MyAppURL "https://github.com/HaoKernel/StarlingsEndpointSecurity"
 #define MyAppExeName "StarlingsEndpointSecurity.exe"
@@ -66,6 +67,16 @@ Filename: "{app}\{#SvcExeName}"; Parameters: "--install"; Flags: runhidden waitu
 [UninstallRun]
 Filename: "{app}\{#SvcExeName}"; Parameters: "--unprotect"; Flags: runhidden waituntilterminated; RunOnceId: "StarlingsUnprotectDirs"
 Filename: "{app}\{#SvcExeName}"; Parameters: "--uninstall"; Flags: runhidden waituntilterminated; RunOnceId: "StarlingsUninstallServices"
+
+[Registry]
+; 资源管理器右键扫描：目录与驱动器 -> 启动 UI 并自动执行 --scan。
+; uninsdeletekey 仅移除安装时创建的 StarlingsScan 键，不影响系统原有项。
+Root: HKCR; Subkey: "Directory\shell\StarlingsScan"; ValueType: string; ValueData: "用群星终端安全扫描"; Flags: uninsdeletekey
+Root: HKCR; Subkey: "Directory\shell\StarlingsScan"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\assets\shield.ico"
+Root: HKCR; Subkey: "Directory\shell\StarlingsScan\command"; ValueType: string; ValueData: """{app}\{#MyAppExeName}"" --scan ""%1"""
+Root: HKCR; Subkey: "Drive\shell\StarlingsScan"; ValueType: string; ValueData: "用群星终端安全扫描"; Flags: uninsdeletekey
+Root: HKCR; Subkey: "Drive\shell\StarlingsScan"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\assets\shield.ico"
+Root: HKCR; Subkey: "Drive\shell\StarlingsScan\command"; ValueType: string; ValueData: """{app}\{#MyAppExeName}"" --scan ""%1"""
 
 [Code]
 // 升级安装前先恢复目录 ACL 并移除旧服务，避免严格模式 DACL 阻挡文件复制；

@@ -102,6 +102,7 @@ set(AV_COMMON_SOURCES
   src/av_quarantine.cpp
   src/av_webfilter.cpp
   src/av_update.cpp
+  src/av_scheduler.cpp
 )
 add_library(av_core STATIC ${AV_COMMON_SOURCES})
 target_include_directories(av_core PUBLIC "${AV_ROOT}/include")
@@ -137,6 +138,11 @@ target_compile_options(GenerateAssets PRIVATE /W4 /utf-8 /EHsc)
 add_executable(OfflineScanEval tools/offline_scan_eval.cpp)
 target_link_libraries(OfflineScanEval PRIVATE av_core)
 target_compile_options(OfflineScanEval PRIVATE /W4 /utf-8 /EHsc)
+
+# 临时 IPC 探测工具（build 1002 验证用，可随下个版本移除）
+add_executable(IpcProbe tools/ipc_probe.cpp)
+target_link_libraries(IpcProbe PRIVATE av_core)
+target_compile_options(IpcProbe PRIVATE /W4 /utf-8 /EHsc)
 
 # 银狐启发式合成样本测试（静态文件启发 + 命令行行为启发）
 add_executable(HeuristicEval tools/heuristic_eval.cpp)

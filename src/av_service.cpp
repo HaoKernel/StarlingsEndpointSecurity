@@ -197,7 +197,9 @@ ServiceApp::ServiceApp()
       pipeline_(yara_, ml_, quarantine_, sandbox_, bus_),
       monitor_(pipeline_, bus_),
       webfilter_(bus_),
-      selfprotect_(bus_, false) {}
+      updater_(),
+      selfprotect_(bus_, false),
+      scheduler_(pipeline_, bus_) {}
 
 ServiceApp::~ServiceApp() { Shutdown(); }
 
@@ -314,6 +316,7 @@ void ServiceApp::Initialize() {
         LogW("Service", "ML model unavailable; scanning with YARA only");
     }
     LoadHeuristicConfig();
+    scheduler_.Start();
     monitor_.Start();
     webfilter_.Start();
     ipc_.SetCommandHandler([this](const Json& req) { return HandleCommand(req); });
@@ -331,6 +334,7 @@ void ServiceApp::Initialize() {
 void ServiceApp::Shutdown() {
     if (!initialized_.exchange(false)) return;
     stopping_.store(true);
+    scheduler_.Stop();
     selfprotect_.Stop();
     monitor_.Stop();
     webfilter_.Stop();
@@ -362,6 +366,7 @@ Json ServiceApp::HandleCommand(const Json& req) {
         data["scan_cache_entries"] = Json::Number(static_cast<double>(pipeline_.CacheSize()));
         data["heuristic_config"] = HeuristicEngine::GetConfig().ToJson();
         data["heuristic_engine"] = Json::String("SilverFox full-chain heuristic (PE/Script/LNK/Office/Archive + Behavior)");
+        data["schedule"] = scheduler_.Status();
     } else if (cmd == "selfprotect_status") {
         data["selfprotect"] = selfprotect_.Status().ToJson();
     } else if (cmd == "guard_event") {
@@ -430,6 +435,19 @@ Json ServiceApp::HandleCommand(const Json& req) {
         bus_.Publish(ev);
     } else if (cmd == "export_logs") {
         data = ExportLogs();
+    } else if (cmd == "schedule_get") {
+        data["config"] = scheduler_.Config().ToJson();
+        data["status"] = scheduler_.Status();
+    } else if (cmd == "set_schedule") {
+        SchedulerConfig cfg = SchedulerConfig::Default();
+        if (const Json* nested = req.find("config")) {
+            cfg = SchedulerConfig::FromJson(*nested);
+        } else {
+            cfg = SchedulerConfig::FromJson(req);
+        }
+        cfg = scheduler_.SetConfig(cfg);
+        data["config"] = cfg.ToJson();
+        data["status"] = scheduler_.Status();
     } else if (cmd == "quarantine_get") {
         QuarantineItem item;
         if (!quarantine_.Get(req["id"].asString(), item)) {

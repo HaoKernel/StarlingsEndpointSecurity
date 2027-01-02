@@ -1,6 +1,6 @@
 # 群星终端安全软件 StarlingsEndpointSecurity
 
-轻量级 Windows 终端安全原型，当前版本 **build 1001**。核心服务为纯 C++17 + CMake，安装包使用 Inno Setup 7（`.iss` 脚本，LZMA2 压缩）；桌面界面由 Tauri v2（Rust + 纯 HTML/CSS/JS，零 npm 依赖）实现，替换了早期的 Dear ImGui + DX11 界面。
+轻量级 Windows 终端安全原型，当前版本 **build 1002**。核心服务为纯 C++17 + CMake，安装包使用 Inno Setup 7（`.iss` 脚本，LZMA2 压缩）；桌面界面由 Tauri v2（Rust + 纯 HTML/CSS/JS，零 npm 依赖）实现，替换了早期的 Dear ImGui + DX11 界面。
 
 ## 安全设计原则（重要）
 
@@ -20,6 +20,8 @@
 | 行为评分 | ONNX Runtime C++ API 动态加载（`LoadLibraryW` + `OrtGetApiBase`）；16 维 PE/熵/API 特征；DLL 或模型缺失时降级为纯 YARA |
 | 进程监控 | 纯用户态只读监控：WMI `Win32_ProcessStartTrace` 事件订阅，失败回退 `CreateToolhelp32Snapshot` 500ms 轮询；只读取路径并扫描上报，不挂起、不注入、不终止；同镜像+命令行 45 秒节流去重 |
 | 扫描加速与历史 | 按「路径 + 文件大小 + 最后写入时间」缓存扫描结果（TTL 5 分钟、上限 512 条）；环形缓冲保留最近 200 条扫描历史，阈值变更自动清空缓存 |
+| 定时与自动扫描 | 服务内调度线程：到点扫描桌面/下载/TEMP/用户启动目录（时间与频率可配，默认关闭）；U 盘等可移动驱动器插入自动扫描根目录（默认开启）；配置持久化到 `%ProgramData%\StarlingsEndpointSecurity\schedule.json` |
+| 右键扫描 | 资源管理器右键「用群星终端安全扫描」（目录/驱动器，Inno Setup 注册表项），UI 以 `--scan <path>` 启动后自动切换到扫描页执行 |
 | 严格模式自保护 | 纯用户态：进程 DACL（仅 SYSTEM 可终止/写入）、安装目录/隔离区/备份目录 ACL、注册表（服务键/Winlogon/IFEO/Defender 策略/HKU Run 等）与启动目录/调试器/模块监控、`StarlingsEndpointSecurityGuard.exe` 服务/进程双模式互保与 SHA-256 备份恢复、心跳与维护标记 |
 | 用户态沙箱 | Job Object + `CreateRestrictedToken(DISABLE_MAX_PRIVILEGE)` + Low IL + 完成端口行为观察（需用户手动提交样本） |
 | 威胁处置 | 手动隔离时：AES-256-GCM 加密移入隔离区 + DPAPI 保护密钥 + JSON 元数据；支持详情预览、手动恢复 / 删除 / 3 遍随机覆写彻底销毁 |
@@ -34,7 +36,7 @@
 ```
 .
 ├── CMakeLists.txt                 # 根工程
-├── version.rc                     # build 1001 版本资源
+├── version.rc                     # build 1002 版本资源
 ├── version.json                   # 更新清单样例
 ├── include/ / src/                # 核心模块（YARA、ML、监控、沙箱、隔离区、更新、服务）
 ├── tauri-app/                     # Tauri v2 界面：Rust 管道客户端 + ui/ 纯前端 + icons/
@@ -43,7 +45,7 @@
 ├── assets/ rules/                 # 自绘 PNG/ICO 资源、EICAR 测试规则
 ├── third_party/                   # libyara v4.6.0、ONNX Runtime 头与 DLL
 ├── 调研笔记.md                     # 第一阶段源码调研记录
-└── RELEASE_NOTES.md               # build 1001 发布说明
+└── RELEASE_NOTES.md               # build 1002 发布说明
 ```
 
 ## 编译
@@ -110,6 +112,7 @@ cmake --build build --config Release
 | `quarantine_get` | 按 `id` 读取隔离对象元数据用于详情预览 |
 | `export_logs` | 合并 Logs 目录 `*.log` 导出到 `%ProgramData%\StarlingsEndpointSecurity\Exports\` |
 | `selfprotect_status` / `guard_event` | 自保护状态查询与守护进程事件上报 |
+| `schedule_get` / `set_schedule` | 定时扫描与 U 盘自动扫描配置读取 / 更新（`config` 对象），持久化到 `schedule.json` 并广播变更事件 |
 
 ## 更新机制（version.json）
 
@@ -124,13 +127,13 @@ https://github.com/HaoKernel/StarlingsEndpointSecurity/raw/refs/heads/main/versi
 ```json
 [
   {
-    "buildversion": "1001",
+    "buildversion": "1002",
     "setupdownloadurl": "null"
   }
 ]
 ```
 
-- 当前构建号为 `1000`（见 `include/av_common.h::kBuildVersion` 与 `version.rc`）。
+- 当前构建号为 `1002`（见 `include/av_common.h::kBuildVersion` 与 `version.rc`）。
 - 远端 `buildversion` 大于当前值时，界面「设置与更新」显示新版本提示。
 - `setupdownloadurl` 为 `"null"` 时只提示有新版本，不提供下载；填写有效 `http(s)` 链接后，可点击「下载安装包」。
 - 网络受限时可通过环境变量 `SES_VERSION_URL` 指向国内镜像，例如：

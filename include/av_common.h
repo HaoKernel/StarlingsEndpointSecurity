@@ -31,7 +31,7 @@
 namespace av {
 
 // 当前构建号与升级信息源（用户指定地址，JSON 数组格式）。
-inline constexpr char kBuildVersion[] = "1001";
+inline constexpr char kBuildVersion[] = "1002";
 inline constexpr char kProductName[] = "StarlingsEndpointSecurity";
 inline constexpr char kProductDisplayNameZh[] = "群星终端安全软件";
 inline constexpr char kVersionUrl[] =

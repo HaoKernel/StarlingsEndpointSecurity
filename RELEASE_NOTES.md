@@ -1,11 +1,26 @@
-# StarlingsEndpointSecurity（群星终端安全软件）build 1001 发布说明
+# StarlingsEndpointSecurity（群星终端安全软件）build 1002 发布说明
 
 ## 版本信息
 
-- **Build**：`1001`
+- **Build**：`1002`
 - **目标平台**：Windows 10/11 x64
-- **发布时间**：2027-01-01
-- **升级清单**：`version.json`（`buildversion: "1001"`）
+- **发布时间**：2027-01-02
+- **升级清单**：`version.json`（`buildversion: "1002"`）
+
+## build 1002 变更（主动扫描扩展）
+
+1. **定时扫描调度器**（新增 `include/av_scheduler.h`、`src/av_scheduler.cpp`）
+   - 服务内后台线程每 15 秒轮询：本地时间匹配配置（HH:MM + 每天/工作日/指定星期）且当日未执行时，对目标目录集执行只读扫描；默认目标为桌面、下载、TEMP、用户启动目录（银狐常见投递落点）。
+   - 配置持久化至 `%ProgramData%\StarlingsEndpointSecurity\schedule.json`，当日去重标记随配置写入，重启不会重复执行。
+   - 新 IPC 指令 `schedule_get` / `set_schedule`；`status` 响应新增 `schedule` 对象（含最近执行摘要）。
+2. **U 盘等可移动驱动器插入自动扫描**
+   - 调度线程轮询 `GetLogicalDrives` + `GetDriveTypeW`，发现新挂载的 `DRIVE_REMOVABLE` 卷后自动扫描根目录（只读，不自动处置），每卷记录最近扫描结果。
+   - 开关 `auto_scan_removable` 默认开启，可在设置页关闭。
+3. **资源管理器右键扫描**
+   - 安装包新增 `[Registry]`：`Directory` 与 `Drive` 的 `shell\StarlingsScan` 项（"用群星终端安全扫描"，带盾牌图标），命令为 `StarlingsEndpointSecurity.exe --scan "<路径>"`；卸载自动清理。
+   - UI 宿主解析 `--scan` 参数：启动后自动切换到扫描页并执行扫描；同时修复 `BUILD_VERSION` 常量自 build 1000 起未同步的问题（现随版本推进至 1002）。
+4. **SelfTest 新增 4 项调度器配置测试**：默认目标非空、JSON 往返一致、非法时间/频率 Clamp 归一、`9:5` 归一为 `09:05`。
+5. **版本元数据同步**：`version.json`、`version.rc`、`installer/starlings.iss`、`tauri-app/src/main.rs` 推进至 build 1002。
 
 ## build 1001 变更（卸载体验修复）
 

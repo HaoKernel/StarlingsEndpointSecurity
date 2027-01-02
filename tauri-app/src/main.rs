@@ -9,12 +9,12 @@ use std::collections::HashMap;
 use std::ffi::{c_void, OsStr};
 use std::os::windows::ffi::OsStrExt;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, State, Window};
 
 const PIPE_NAME: &str = r"\\.\pipe\StarlingsEndpointSecurityControl";
-const BUILD_VERSION: &str = "1000";
+const BUILD_VERSION: &str = "1002";
 const GENERIC_READ: u32 = 0x8000_0000;
 const GENERIC_WRITE: u32 = 0x4000_0000;
 const OPEN_EXISTING: u32 = 3;
@@ -472,6 +472,14 @@ fn get_build_version() -> &'static str {
     BUILD_VERSION
 }
 
+// 右键扫描：资源管理器以 "--scan <path>" 启动时携带的初始扫描路径。
+static INITIAL_SCAN: OnceLock<String> = OnceLock::new();
+
+#[tauri::command]
+fn get_initial_scan() -> Option<String> {
+    INITIAL_SCAN.get().cloned()
+}
+
 #[tauri::command]
 fn window_close(window: Window) {
     let _ = window.destroy();
@@ -500,6 +508,13 @@ fn window_start_drag(window: Window) -> Result<(), String> {
 }
 
 fn main() {
+    // 解析右键扫描参数：--scan <path>（由资源管理器上下文菜单注册表项传入）。
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(pos) = args.iter().position(|a| a == "--scan") {
+        if let Some(path) = args.get(pos + 1) {
+            let _ = INITIAL_SCAN.set(path.clone());
+        }
+    }
     let elevated_arg = std::env::args().any(|a| a == "--elevated");
     if !is_elevated() && !elevated_arg {
         if !self_elevate() {
@@ -530,6 +545,7 @@ fn main() {
             service_connected,
             service_reconnect,
             get_build_version,
+            get_initial_scan,
             window_close,
             window_minimize,
             window_maximize,

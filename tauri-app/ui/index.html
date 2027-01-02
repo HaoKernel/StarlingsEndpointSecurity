@@ -390,6 +390,48 @@
           </div>
 
           <div class="card">
+            <div class="card-head">
+              <div class="card-title">
+                <h2>定时与自动扫描</h2>
+                <span class="card-sub">到点自动扫描常用落盘目录；U 盘插入时自动扫描根目录</span>
+              </div>
+              <span class="chip" id="schedChip">未启用</span>
+            </div>
+            <div class="switch-grid">
+              <label class="switch-row">
+                <div class="switch-copy"><b>定时扫描</b><small>默认扫描桌面、下载、临时目录与用户启动目录</small></div>
+                <span class="switch-wrap">
+                  <input type="checkbox" id="swSchedule" />
+                  <span class="switch"></span>
+                </span>
+              </label>
+              <label class="switch-row">
+                <div class="switch-copy"><b>U 盘自动扫描</b><small>可移动驱动器插入后自动扫描（只读，不自动处置）</small></div>
+                <span class="switch-wrap">
+                  <input type="checkbox" id="swRemovable" />
+                  <span class="switch"></span>
+                </span>
+              </label>
+            </div>
+            <div class="input-row">
+              <select class="combobox" id="schedDays">
+                <option value="daily">每天</option>
+                <option value="weekdays">工作日（周一至周五）</option>
+                <option value="sun">每周日</option>
+                <option value="mon">每周一</option>
+                <option value="tue">每周二</option>
+                <option value="wed">每周三</option>
+                <option value="thu">每周四</option>
+                <option value="fri">每周五</option>
+                <option value="sat">每周六</option>
+              </select>
+              <input class="textbox" type="time" id="schedTime" value="12:00" />
+              <button class="btn btn-accent" id="btnSaveSchedule">保存计划</button>
+            </div>
+            <div class="hint" id="schedLastRun">尚未执行定时扫描</div>
+          </div>
+
+          <div class="card">
             <div class="card-head"><h2>网页过滤规则</h2><span class="chip" id="ruleCountChip">0 条</span></div>
             <div class="input-row">
               <select class="combobox" id="ruleKind">
@@ -403,7 +445,7 @@
           </div>
 
           <div class="card">
-            <div class="card-head"><h2>数据库与程序更新</h2><span class="chip" id="updateBuildChip">当前 build 1000</span></div>
+            <div class="card-head"><h2>数据库与程序更新</h2><span class="chip" id="updateBuildChip">当前 build 1002</span></div>
             <div class="update-body">
               <img src="assets/btn_update.png" alt="更新" class="update-logo" />
               <div class="update-info">
